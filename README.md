@@ -56,184 +56,568 @@ All dependencies are defined in `pyproject.toml`:
 
 ## Installation
 
-### 1. Clone and Setup Virtual Environment
+### Prerequisites
+
+Before starting, ensure you have:
+- **Python 3.11+** installed on your system
+- **NVIDIA GPU** with CUDA support (for GPU acceleration)
+- **CUDA Toolkit 12.x** and **cuDNN 9.x** installed
+- **Ollama** installed and ready to use
+
+### Step 1: Install UV (Package Manager)
+
+If you don't have `uv` installed:
 
 ```bash
-# Navigate to the project directory
+# macOS/Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Windows (PowerShell)
+powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
+
+# Or via pip
+pip install uv
+```
+
+Verify installation:
+```bash
+uv --version
+```
+
+### Step 2: Clone and Navigate to Project
+
+```bash
 cd meeting-notes
-
-# Create virtual environment
-python3.11 -m venv meeting_env
-
-# Activate virtual environment
-source meeting_env/bin/activate  # On Windows: meeting_env\Scripts\activate
 ```
 
-### 2. Install Python Dependencies
+### Step 3: Initialize Project with UV
 
 ```bash
-pip install -e .
+# UV will automatically create a virtual environment and install dependencies
+uv sync
 ```
 
-Or manually:
+This single command:
+- Creates a virtual environment (`.venv` by default)
+- Installs all dependencies from `pyproject.toml`
+- Sets up the Python environment for running the app
+
+**Dependencies installed:**
+- `faster-whisper>=1.2.1` - GPU-accelerated Whisper transcription
+- `nvidia-cublas-cu12>=12.9.2.10` - NVIDIA CUDA Basic Linear Algebra Subroutines
+- `nvidia-cudnn-cu12>=9.20.0.48` - NVIDIA cuDNN (accelerated deep learning)
+- `sounddevice>=0.5.5` - Audio recording from microphone
+- `soundfile>=0.13.1` - WAV file writing
+- `requests>=2.33.1` - HTTP requests for Ollama API
+
+### Step 4: Install and Configure Ollama
+
+1. Download from [ollama.ai](https://ollama.ai)
+2. Install following the platform-specific instructions
+3. Pull the default model:
+   ```bash
+   ollama pull qwen2.5:7b
+   ```
+   
+   Or use a smaller/larger model as needed:
+   ```bash
+   ollama pull qwen2.5:3b    # Lightweight (3B parameters)
+   ollama pull qwen2.5:14b   # Larger (14B parameters)
+   ```
+
+4. Keep Ollama running - you'll need to start it before running the transcriber
+
+### Step 5: Verify CUDA Installation
+
+Verify your GPU is accessible:
 ```bash
-pip install faster-whisper>=1.2.1 nvidia-cublas-cu12>=12.9.2.10 nvidia-cudnn-cu12>=9.20.0.48 sounddevice>=0.5.5 soundfile>=0.13.1 requests>=2.33.1
+nvidia-smi
 ```
 
-### 3. Install and Configure Ollama
+You should see your GPU information displayed. The script automatically configures CUDA library paths.
 
-- Download from [ollama.ai](https://ollama.ai)
-- Install following the platform-specific instructions
-- Start the Ollama service:
-  ```bash
-  ollama serve
-  ```
-- In another terminal, pull a model (e.g., Qwen):
-  ```bash
-  ollama pull qwen2:4b
-  ```
+## Quick Start Guide
 
-**Note**: The default model is `qwen2:4b`. See [Configuration](#configuration) to change this.
+### First Time Setup (Complete Startup Process)
 
-### 4. Verify CUDA Installation
+**Terminal 1: Start Ollama**
+```bash
+ollama serve
+```
+Keep this terminal running. You should see output like:
+```
+time=2026-04-07T... level=INFO msg="listening on '127.0.0.1:11434'"
+```
 
-The script includes a helper to set `LD_LIBRARY_PATH` for CUDA libraries in the virtual environment. If transcription is slow, ensure:
-- Your NVIDIA GPU is detected: `nvidia-smi`
-- CUDA libraries are in the virtual environment's site-packages
+**Terminal 2: Run the Transcriber**
+```bash
+cd meeting-notes
+uv run transcriber.py
+```
+
+That's it! The app will:
+1. Display: `>> Press [ENTER] to START recording...`
+2. Wait for you to press Enter
+3. Start recording from your microphone
+4. When ready, press Enter again to stop
+5. Transcribe the audio and generate meeting minutes
+6. Save results to `Meeting_Minutes_YYYYMMDD_HHMMSS.md`
+
+### Running After First Setup
+
+Once you've done the initial setup, subsequent runs are simple:
+
+**Terminal 1:**
+```bash
+ollama serve
+```
+
+**Terminal 2:**
+```bash
+uv run transcriber.py
+```
 
 ## Usage
 
 ### Running the Transcriber
 
 ```bash
-python transcriber.py
+uv run transcriber.py
 ```
 
-### Workflow
+### Interactive Workflow
+
+Once you run `uv run transcriber.py`, the interface is straightforward:
 
 ```
 --- Personal Agent: Meeting Transcriber & Summarizer ---
 >> Press [ENTER] to START recording...
-[User presses Enter]
+```
+
+1. **Press Enter** to begin recording
+2. Speak or let the meeting audio play through your microphone
+3. **Press Enter again** when done recording
+
+The app will then:
+- Transcribe the audio using GPU-accelerated Whisper
+- Generate structured meeting minutes using Ollama
+- Display the results and save to a file
+
+### Sample Output
+
+```
+--- Personal Agent: Meeting Transcriber & Summarizer ---
+>> Press [ENTER] to START recording...
 >> RECORDING... Press [ENTER] to STOP and Process.
-[User presses Enter after meeting ends]
 [*] Loading Whisper (small) on GPU...
 [*] Transcribing meeting audio...
-[0.0s] Welcome to the meeting...
+[0.0s] Welcome to today's quarterly planning meeting
+[2.3s] Let's start by reviewing last quarter's metrics
 ...
-[*] Booting up qwen2:4b for summary generation...
+[*] Booting up qwen2.5:7b for summary generation...
 
 ================ MEETING MINUTES ================
 
 # Meeting Minutes
 
 ## Executive Summary
-...
+This quarterly planning meeting reviewed previous metrics and discussed Q2 roadmap items, establishing three key action items for implementation.
 
 ## Key Discussion Points
-...
+- Q1 Performance metrics exceeded targets by 12%
+- Q2 roadmap includes three major features
+- Team capacity planning for next quarter
+- Budget allocation review
 
 ## Decisions Made
-...
+- Approved Q2 roadmap as proposed
+- Budget allocated for team expansion
+- Timeline set for feature releases
 
 ## Action Items
-[ ] Example task
+- [ ] Finalize Q2 feature specifications (Due: April 15)
+- [ ] Schedule capacity planning workshop (Due: April 10)
+- [ ] Prepare detailed budget breakdown (Due: April 12)
 
 =================================================
 
 [*] Success: Minutes saved locally to Meeting_Minutes_20260407_153022.md
 ```
 
-### Output
+### Output Files
 
-Meeting minutes are saved automatically to a timestamped markdown file:
+Meeting minutes are automatically saved with timestamp-based filenames:
 ```
 Meeting_Minutes_YYYYMMDD_HHMMSS.md
 ```
 
+Example: `Meeting_Minutes_20260407_153022.md`
+
+### What to Expect
+
+When you run `uv run transcriber.py`, here's what happens:
+
+1. **Immediately**: Prompts appear asking you to press Enter
+2. **After you press Enter**: Recording starts silently in the background
+3. **After you press Enter again**: 
+   - "Loading Whisper on GPU..." (5-15 seconds depending on model)
+   - "Transcribing meeting audio..." (watch progress with timestamps)
+4. **Next**: "Booting up Ollama..." (3-10 seconds)
+5. **Finally**: Results display and file is saved
+
+**Total time for 5-minute meeting**: ~1-2 minutes (GPU-dependent)
+
+### Monitoring Progress
+
+- You can watch GPU utilization: `nvidia-smi` in another terminal
+- Transcription shows live timestamps as it processes segments
+- Watch Ollama API in another terminal if need to debug: `tail -f /path/to/ollama/logs` (if available)
+
+### Editing Generated Minutes
+
+All output is plain Markdown - edit freely:
+
+```bash
+# Open the latest minutes file in your editor
+nano Meeting_Minutes_*.md
+# or
+code Meeting_Minutes_*.md  # VS Code
+# or
+vim Meeting_Minutes_*.md
+```
+
+Files are saved in the project directory by default.
+
 ## Configuration
 
-Edit these variables in `transcriber.py` to customize behavior:
+### Customizing Behavior
+
+Edit these variables at the top of `transcriber.py` to customize the application:
 
 ```python
+# --- Configuration ---
 TEMP_AUDIO_FILE = "temp_meeting_audio.wav"  # Temporary audio file name
-SAMPLE_RATE = 16000                         # Audio recording sample rate (Hz)
-MODEL_SIZE = "small"                        # Whisper model size: tiny, base, small, medium, large
-OLLAMA_MODEL = "qwen2:4b"                   # Local Ollama model to use
+SAMPLE_RATE = 16000                         # Audio sampling rate (Hz) - don't change
+MODEL_SIZE = "small"                        # Whisper model size (see table below)
+OLLAMA_MODEL = "qwen3.5:4b"                 # Ollama model to use for summarization
 OLLAMA_API_URL = "http://localhost:11434/api/generate"  # Ollama API endpoint
 ```
 
-### Whisper Model Sizes
+### Whisper Model Selection
 
-Larger models are more accurate but require more VRAM and time:
+The `MODEL_SIZE` parameter controls the transcription accuracy/speed tradeoff:
 
-| Model | Parameters | Required VRAM | Speed |
-|-------|-----------|---------------|-------|
-| tiny | 39M | ~1GB | Very Fast |
-| base | 74M | ~1GB | Fast |
-| small | 244M | ~2GB | Good |
-| medium | 769M | ~5GB | Quality |
-| large | 1550M | ~10GB | Best |
+| Model | Parameters | VRAM | Speed | Accuracy |
+|-------|-----------|------|-------|----------|
+| tiny | 39M | ~1GB | ⚡⚡⚡ Very Fast | ⭐⭐ Good |
+| base | 74M | ~1GB | ⚡⚡ Fast | ⭐⭐⭐ Good |
+| small | 244M | ~2GB | ⚡ Medium | ⭐⭐⭐⭐ Excellent |
+| medium | 769M | ~5GB | 🐢 Slow | ⭐⭐⭐⭐⭐ Excellent |
+| large | 1550M | ~10GB | 🐢 Very Slow | ⭐⭐⭐⭐⭐ Excellent |
+
+**For most users**: `small` offers the best balance of speed and accuracy.
+
+**For quick transcripts**: Use `tiny` or `base` if GPU VRAM is limited.
+
+**For high accuracy**: Use `medium` if you have 5+ GB VRAM and can wait longer.
+
+### Ollama Model Selection
+
+The `OLLAMA_MODEL` parameter selects which LLM to use for meeting minutes summarization.
+
+Available options:
+```bash
+# List all installed models
+ollama list
+
+# Popular lightweight models for summaries
+ollama pull qwen2.5:1.5b    # Smallest (~1.5B params)
+ollama pull qwen2.5:3b      # Small (~3B params)
+ollama pull qwen2.5:7b      # Medium (~7B params) - RECOMMENDED
+ollama pull qwen2.5:14b     # Large (~14B params)
+
+# Alternative models
+ollama pull llama2           # Meta's Llama 2
+ollama pull mistral         # Mistral 7B
+ollama pull neural-chat     # Intel's Neural Chat
+```
+
+Then update `OLLAMA_MODEL` in `transcriber.py`:
+```python
+OLLAMA_MODEL = "qwen2.5:7b"  # Change this to your preferred model
+```
+
+### Example Configurations
+
+**Lightweight Setup (Limited VRAM)**
+```python
+MODEL_SIZE = "tiny"          # Fast transcription
+OLLAMA_MODEL = "qwen2.5:1.5b"  # Lightweight LLM
+```
+
+**Balanced Setup (Recommended)**
+```python
+MODEL_SIZE = "small"         # Good accuracy
+OLLAMA_MODEL = "qwen2.5:7b"  # Quality summarization
+```
+
+**High Quality Setup (High VRAM)**
+```python
+MODEL_SIZE = "medium"        # Excellent accuracy
+OLLAMA_MODEL = "qwen2.5:14b" # Advanced summarization
+```
 
 ## Troubleshooting
 
-### "Failed to connect to Ollama"
-- Ensure Ollama service is running: `ollama serve`
-- Check API URL is correct (default: `http://localhost:11434`)
-- Verify firewall isn't blocking connections
+### Startup Issues
 
-### No audio captured
-- Check microphone is connected and enabled
-- Test with: `python -c "import sounddevice; import sounddevice as sd; sd.default.device"`
-- Verify `SAMPLE_RATE` matches your device's capabilities
+#### "Command not found: uv"
+```bash
+# Install uv first
+curl -LsSf https://astral.sh/uv/install.sh | sh
 
-### Slow transcription
-- GPU acceleration may not be active; check with `nvidia-smi` during transcription
-- Verify CUDA and cuDNN are properly installed
-- Reduce `MODEL_SIZE` for faster (but less accurate) transcription
-- Move to larger GPU VRAM if available
+# Verify installation
+uv --version
+```
 
-### CUDA library errors
-- The script automatically sets `LD_LIBRARY_PATH` for virtual environment CUDA libraries
-- If running outside venv, install CUDA Toolkit separately
-- Verify paths match your environment
+#### "No module named 'faster_whisper'"
+Dependencies weren't installed. Run:
+```bash
+uv sync
+```
 
-### Ollama model issues
-- Pull model first: `ollama pull qwen2:4b`
-- List available models: `ollama list`
-- Start Ollama with enough VRAM for both Whisper and LLM inference
+#### "Ollama connection refused"
+Ollama service isn't running. In a separate terminal:
+```bash
+ollama serve
+```
+
+Wait for the message:
+```
+time=... level=INFO msg="listening on '127.0.0.1:11434'"
+```
+
+### Recording Issues
+
+#### "No audio captured"
+1. Check microphone connection
+2. Verify default audio device:
+   ```bash
+   uv run -c "import sounddevice; print(sounddevice.default.device)"
+   ```
+3. Test recording manually:
+   ```bash
+   uv run -c "
+   import sounddevice as sd
+   import soundfile as sf
+   print('Recording for 3 seconds...')
+   audio = sd.rec(int(16000 * 3), samplerate=16000)
+   sd.wait()
+   sf.write('test.wav', audio, 16000)
+   print('Saved to test.wav')
+   "
+   ```
+
+#### "No audio device found"
+- Check connections
+- On Linux: `arecord -l` to list devices
+- On macOS: `System Preferences > Sound > Input`
+- On Windows: `Settings > Sound > Volume mixer`
+
+### Transcription Issues
+
+#### "ModuleNotFoundError: No module named 'faster_whisper'"
+The CUDA libraries aren't properly configured:
+```bash
+# Full reinstall
+uv sync --refresh
+```
+
+#### "CUDA out of memory"
+1. Reduce model size in `transcriber.py`:
+   ```python
+   MODEL_SIZE = "tiny"  # Instead of "small"
+   ```
+
+2. Or close other GPU programs (Discord, Chrome, etc.)
+
+3. Check GPU memory:
+   ```bash
+   nvidia-smi
+   ```
+
+#### "Transcription is very slow"
+1. Verify GPU acceleration is active during transcription
+2. Check `nvidia-smi` shows GPU usage during Phase 2
+3. Try a smaller model:
+   ```python
+   MODEL_SIZE = "base"  # or "tiny"
+   ```
+
+### Summarization Issues
+
+#### "Failed to connect to Ollama" or "HTTP Error 500"
+1. Ollama service is running but not responding:
+   ```bash
+   # Restart Ollama
+   ollama serve
+   ```
+
+2. Check model is loaded:
+   ```bash
+   ollama list
+   ```
+
+3. Test API directly:
+   ```bash
+   curl http://localhost:11434/api/tags
+   ```
+
+#### "Model not found"
+Pull the model first:
+```bash
+ollama pull qwen2.5:7b
+```
+
+#### "Response timeout or very slow"
+1. Ollama needs more time for inference - wait longer
+2. Try a smaller model:
+   ```python
+   OLLAMA_MODEL = "qwen2.5:3b"  # Faster but less detailed
+   ```
+
+3. Check system resources:
+   ```bash
+   nvidia-smi  # Check GPU memory
+   free -h     # Check RAM
+   ```
+
+### File Permission Issues
+
+#### "Permission denied: transcriber.py"
+```bash
+chmod +x transcriber.py
+```
+
+Or just run it with uv (no permissions needed):
+```bash
+uv run transcriber.py
+```
+
+#### "Cannot write output file"
+Ensure you have write permissions in the directory:
+```bash
+ls -ld . # Check directory permissions
+```
+
+### System-Specific Issues
+
+#### On WSL (Windows Subsystem for Linux)
+
+Audio may not work by default. Install PulseAudio:
+```bash
+sudo apt install pulseaudio
+pulseaudio &  # Start before running transcriber
+```
+
+#### On macOS
+
+If you get "No module named '_sounddevice_core'":
+```bash
+uv sync --refresh
+```
+
+#### On Linux with NVIDIA GPU
+
+If CUDA libraries aren't found:
+```bash
+# Add to ~/.bashrc or ~/.zshrc
+export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/cuda/lib64
+```
+
+Then restart your terminal.
+
+### Getting Help
+
+For detailed error information:
+1. Re-run with Python debugging:
+   ```bash
+   uv run -c "
+   import transcriber
+   transcriber.main()
+   "
+   ```
+
+2. Check logfiles if generated
+3. Verify all requirements are installed:
+   ```bash
+   uv run -c "
+   import faster_whisper
+   import sounddevice
+   import soundfile
+   print('All imports successful!')
+   "
+   ```
 
 ## Architecture
 
-### Components
+### Three-Phase Execution
 
-1. **Audio Recorder** (`record_audio()`)
-   - Uses `sounddevice` for cross-platform audio input
-   - Runs in background thread during recording phase
-   - Buffers audio chunks as numpy arrays
+The application runs in three distinct phases:
 
-2. **Transcriber** (`save_and_transcribe()`)
-   - Concatenates audio chunks and saves to WAV
-   - Loads Whisper model on CUDA device with float16 precision
-   - Uses beam search (beam_size=5) for better accuracy
-   - Extracts text from segments with timestamps
+#### Phase 1: Audio Recording
+- User presses Enter to start
+- Application captures audio from microphone at 16,000 Hz sample rate
+- Buffers audio data in memory
+- User presses Enter again to stop
 
-3. **Summarizer** (`generate_minutes()`)
-   - Constructs detailed prompt for LLM
-   - Communicates with Ollama via HTTP JSON API
-   - Handles connection errors gracefully
+#### Phase 2: GPU Transcription
+- Audio is saved to temporary WAV file
+- `faster-whisper` loads Whisper model on CUDA GPU using float16 precision
+- Model transcribes audio with beam search (beam_size=5 for accuracy)
+- Timestamps and text are extracted from segments
+- Temporary audio file is deleted
+- Whisper model is garbage collected to free VRAM
 
-4. **Main Workflow** (`main()`)
-   - Orchestrates three phases sequentially
-   - Implements user-friendly command-line interface
-   - Auto-generates timestamped output filename
+#### Phase 3: LLM Summarization
+- Full transcript is sent to local Ollama instance via HTTP API
+- Ollama generates structured meeting minutes with:
+  - Executive Summary (2-3 sentences)
+  - Key Discussion Points (bullet list)
+  - Decisions Made
+  - Action Items (with checkboxes)
+- Results are displayed to console
+- Output is saved to timestamped markdown file
 
-### GPU Memory Management
+### Memory Management
 
-- **Whisper model** is loaded into VRAM during transcription
-- Model is allowed to drop out of scope and be garbage collected after transcription completes
-- This frees VRAM before Ollama summarization begins
-- Helps prevent Out-of-Memory errors on systems with limited VRAM
+GPU memory efficiency is critical:
+- **Whisper model** (~2-10 GB) is loaded and immediately freed after transcription
+- Freeing memory before Ollama inference prevents CUDA out-of-memory errors
+- This design allows the app to run on GPUs with limited VRAM
+
+### Components Overview
+
+```
+record_audio()
+  └─ Captures audio in background thread
+  
+save_and_transcribe()
+  ├─ Saves audio to temporary WAV
+  ├─ Loads Whisper model on GPU
+  ├─ Runs transcription with timestamps
+  └─ Returns full transcript
+  
+generate_minutes()
+  ├─ Formats transcript into prompt
+  ├─ Sends to Ollama HTTP API
+  └─ Returns formatted meeting minutes
+  
+main()
+  ├─ Orchestrates three phases
+  ├─ Handles user interaction
+  └─ Saves timestamped output file
+```
 
 ## Performance Notes
 
@@ -247,14 +631,22 @@ Larger models are more accurate but require more VRAM and time:
 
 ```
 meeting-notes/
-├── transcriber.py          # Main application
-├── main.py                 # Placeholder (future enhancements)
-├── pyproject.toml          # Python project configuration
-├── README.md               # This file
-├── .python-version         # Python version specification
-├── Meeting_Minutes_*.md    # Generated output files
-└── meeting_env/            # Python virtual environment
+├── transcriber.py             # Main application - contains all logic
+├── main.py                    # Placeholder for future enhancements
+├── pyproject.toml             # Python project configuration (dependencies, metadata)
+├── README.md                  # This file - complete documentation
+├── .python-version            # Python version specification for uv
+├── Meeting_Minutes_*.md       # Generated output files (timestamps added automatically)
+├── .venv/                     # Virtual environment (created by `uv sync`)
+└── [venv directories]         # Legacy - can be deleted if present
 ```
+
+### File Descriptions
+
+- **transcriber.py**: Complete application with recording, transcription, and summarization logic
+- **pyproject.toml**: Defines project metadata and Python dependencies for uv - this allows `uv sync` to work
+- **README.md**: This documentation file
+- **Meeting_Minutes_*.md**: Generated markdown files from each recording session
 
 ## Future Enhancements
 
