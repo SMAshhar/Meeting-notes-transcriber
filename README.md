@@ -116,13 +116,13 @@ This single command:
 2. Install following the platform-specific instructions
 3. Pull the default model:
    ```bash
-   ollama pull qwen2.5:7b
+   ollama pull qwen3.5:4b
    ```
    
    Or use a smaller/larger model as needed:
    ```bash
-   ollama pull qwen2.5:3b    # Lightweight (3B parameters)
-   ollama pull qwen2.5:14b   # Larger (14B parameters)
+   ollama pull qwen3.5:2b    # Lightweight (3B parameters)
+   ollama pull qwen3.5:9b   # Larger (14B parameters)
    ```
 
 4. Keep Ollama running - you'll need to start it before running the transcriber
